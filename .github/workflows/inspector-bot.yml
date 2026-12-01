@@ -67,7 +67,7 @@ jobs:
 
             -
                 name: Check PHP code style
-                if: always() && hashFiles('o/.php-cs-fixer.dist.php') != ''
+                if: always() && hashFiles('o/.php-cs-fixer.dist.php') != '' && hashFiles('a/**/*.php') != ''
                 run: |
                     sed -i "s#require __DIR__ \. '/vendor/rollerscapes/standards/#require __DIR__ \. '/../vendor/rollerscapes/standards/#g" a/.php-cs-fixer.dist.php
                     
@@ -89,7 +89,7 @@ jobs:
 
             -
                 name: Check Twig code style
-                if: always() && hashFiles('o/.twig-cs-fixer.dist.php') != ''
+                if: always() && hashFiles('o/.twig-cs-fixer.dist.php') != '' && hashFiles('a/**/*.twig') != ''
                 run: |
                     sed -i "s#require __DIR__ \. '/vendor/rollerscapes/standards/#require __DIR__ \. '/../vendor/rollerscapes/standards/#g" a/.twig-cs-fixer.dist.php
                     
