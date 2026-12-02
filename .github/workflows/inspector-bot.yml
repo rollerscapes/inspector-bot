@@ -18,6 +18,10 @@ on:
 env:
     GH_TOKEN: ${{ github.token }}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     check:
         name: Checks
@@ -25,13 +29,14 @@ jobs:
         steps:
             -
                 name: Checkout code
-                uses: actions/checkout@v6
+                uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
                 with:
+                    persist-credentials: false
                     path: o
 
             -
                 name: 'Set up PHP'
-                uses: 'shivammathur/setup-php@v2'
+                uses: 'shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962' # v2.40.0
                 with:
                     php-version: ${{ inputs.php_version }}
                     coverage: none
@@ -41,6 +46,7 @@ jobs:
             -
                 name: Prepare code
                 env:
+                    GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                     REPO: ${{ github.repository_owner }}/${{ github.event.repository.name }}
                     PR: ${{ github.event.pull_request.number }}
                 run: |
@@ -135,6 +141,8 @@ jobs:
                 run: |
                     # If a PR contains readonly classes, fail the job
                     rm -rf b && cp -a a b && cd b
+                    
+                    # shellcheck disable=SC2046
                     sed -i 's/^\(abstract \)\?readonly class/\1class/' -- $(grep '^\(abstract \)\?readonly class' src/ -rl) || true
                     cd ..
                     
@@ -153,6 +161,7 @@ jobs:
                 name: Check for merge commits
                 if: always()
                 env:
+                    GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                     REPO: ${{ github.repository_owner }}/${{ github.event.repository.name }}
                     PR: ${{ github.event.pull_request.number }}
                 run: |
@@ -169,6 +178,7 @@ jobs:
                 name: Check commit attribution
                 if: always()
                 env:
+                    GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                     REPO: ${{ github.repository_owner }}/${{ github.event.repository.name }}
                     PR: ${{ github.event.pull_request.number }}
                 run: |
@@ -183,17 +193,19 @@ jobs:
             -
                 name: Check @deprecated annotations
                 if: always()
+                env:
+                    PACKAGE: ${{ inputs.package }}
                 run: |
-                    # @deprecated annotations should mention ${{ inputs.package }}
+                    # @deprecated annotations should mention ${PACKAGE}
                     rm -rf b && cp -a a b && cd b
-                    find -name '*.php' -o -name '*.js' -o -name '*.ts' \
+                    find . -name '*.php' -o -name '*.js' -o -name '*.ts' \
                       | while read -r FILE; do
-                        sed -i -E 's/(@deprecated since )([0-9])/\1${{ inputs.package }} \2/' "$FILE"
+                        sed -i -E 's|(@deprecated since )([0-9.]+)|@deprecated since '"${PACKAGE}"' \2|i' "$FILE"
                       done
                     cd ..
                     
                     if ! diff -qr --no-dereference a/ b/ >/dev/null; then
-                      echo "::error::@deprecated annotations should mention ${{ inputs.package }}. Please apply the patch below."
+                      echo "::error::@deprecated annotations should mention ${PACKAGE}. Please apply the patch below."
                       echo -e "\n \n git apply - <<'EOF_PATCH'"
                       diff -pru2 --no-dereference --color=always a/ b/ || true
                       echo -e "EOF_PATCH\n \n"
@@ -231,6 +243,8 @@ jobs:
                 run: |
                     # Check YAML files for syntax errors
                     rm -rf b && cp -a a b && cd b
+                    
+                    # shellcheck disable=SC2016
                     find . -name '*.yml' -o -name '*.yaml' \
                       | while read -r FILE; do php -r '
                         use Symfony\Component\Yaml\{Parser,Yaml};
@@ -247,6 +261,8 @@ jobs:
                 run: |
                     # Check JSON files for syntax errors
                     rm -rf b && cp -a a b && cd b
+                    
+                    # shellcheck disable=SC2016
                     find . -name '*.json' \
                       | while read -r FILE; do php -r '
                         use Seld\JsonLint\JsonParser;
@@ -263,7 +279,7 @@ jobs:
                 run: |
                     # Placeholders should be enclosed in double-quotes and messages should end with a dot
                     rm -rf b && cp -a a b && cd b
-                    find -name '*.php' \
+                    find . -name '*.php' \
                       | while read -r FILE; do php -r "$(cat <<'EOPHP'
                         $new = preg_replace_callback('{throw new ([^\(]+)\((.+?)\);}', function ($match) {
                           $contents = $match[2];
@@ -318,7 +334,7 @@ jobs:
                 run: |
                     # Check for executable files without a shebang or that are not recognized as executables
                     cd a
-                    find -type f -perm /u+x,g+x,o+x | while read -r FILE_PATH; do
+                    find . -type f -perm /u+x,g+x,o+x | while read -r FILE_PATH; do
                       if head -n 1 "$FILE_PATH" 2>/dev/null | grep -q '^#!'; then
                         continue
                       fi
