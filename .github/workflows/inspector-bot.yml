@@ -70,6 +70,23 @@ jobs:
                       done
                     
                     wait
+                    
+                    cat <<'OEL' > ./change-checker.sh
+                    #!/usr/bin/env bash
+                    
+                    if ! diff -qr --no-dereference a/ b/ >/dev/null; then
+                      echo "::error::$1. ${2:-Please apply the patch below.}"
+                      echo -e "\n \n git apply - <<'EOF_PATCH'"
+                      diff -pru2 --no-dereference --color=always a/ b/ || true
+                      echo -e "EOF_PATCH\n \n"
+                      echo "Or run this single line to apply the same patch:"
+                      echo -e "\n \n echo $(diff -pru2 --no-dereference a/ b/ | gzip -9 | base64 -w0) | base64 --decode | gunzip | git apply -v\n \n"
+                      echo "Then commit the changes and push to your PR branch."
+                      exit 1
+                    fi
+                    OEL
+                    
+                    chmod +x ./change-checker.sh
 
             -
                 name: Check PHP code style
@@ -82,16 +99,7 @@ jobs:
                     ~/.composer/vendor/bin/php-cs-fixer fix --using-cache no --show-progress none
                     cd ..
                     
-                    if ! diff -qr --no-dereference a/ b/ >/dev/null; then
-                      echo "::error::PHP-CS-Fixer found style issues. Please apply the patch below."
-                      echo -e "\n \n git apply - <<'EOF_PATCH'"
-                      diff -pru2 --no-dereference --color=always a/ b/ || true
-                      echo -e "EOF_PATCH\n \n"
-                      echo "Or run this single line to apply the same patch:"
-                      echo -e "\n \n echo $(diff -pru2 --no-dereference a/ b/ | gzip -9 | base64 -w0) | base64 --decode | gunzip | git apply -v\n \n"
-                      echo "Then commit the changes and push to your PR branch."
-                      exit 1
-                    fi
+                    ./change-checker.sh 'PHP-CS-Fixer found style issues'
 
             -
                 name: Check Twig code style
@@ -104,36 +112,18 @@ jobs:
                     ~/.composer/vendor/bin/twig-cs-fixer fix --no-cache
                     cd ..
                     
-                    if ! diff -qr --no-dereference a/ b/ >/dev/null; then
-                      echo "::error::Twig-CS-Fixer found style issues. Please apply the patch below."
-                      echo -e "\n \n git apply - <<'EOF_PATCH'"
-                      diff -pru2 --no-dereference --color=always a/ b/ || true
-                      echo -e "EOF_PATCH\n \n"
-                      echo "Or run this single line to apply the same patch:"
-                      echo -e "\n \n echo $(diff -pru2 --no-dereference a/ b/ | gzip -9 | base64 -w0) | base64 --decode | gunzip | git apply -v\n \n"
-                      echo "Then commit the changes and push to your PR branch."
-                      exit 1
-                    fi
+                    ./change-checker.sh 'Twig-CS-Fixer found style issues'
 
-#            -
-#                name: Check for common typos
-#                if: always()
-#                run: |
-#                    # Run codespell
-#                    rm -rf b && cp -a a b && cd b
-#                    codespell -L invokable --check-filenames -w --skip='composer.lock,pnpm-lock.yaml,*.xlf,*/Symfony/Component/Intl/Resources/data/*' || true
-#                    cd ..
-#
-#                    if ! diff -qr --no-dereference a/ b/ >/dev/null; then
-#                      echo "::error::PHP-CS-Fixer found typos. Please apply the patch below."
-#                      echo -e "\n \n git apply - <<'EOF_PATCH'"
-#                      diff -pru2 --no-dereference --color=always a/ b/ || true
-#                      echo -e "EOF_PATCH\n \n"
-#                      echo "Or run this single line to apply the same patch:"
-#                      echo -e "\n \n echo $(diff -pru2 --no-dereference a/ b/ | gzip -9 | base64 -w0) | base64 --decode | gunzip | git apply -v\n \n"
-#                      echo "Then commit the changes and push to your PR branch."
-#                      exit 1
-#                    fi
+            -
+                name: Check for common typos
+                if: always()
+                run: |
+                    # Run codespell
+                    rm -rf b && cp -a a b && cd b
+                    codespell -L invokable --check-filenames -w --skip='composer.lock,pnpm-lock.yaml,*.xlf' || true
+                    cd ..
+
+                    ./change-checker.sh 'Inspector detected common typos'
 
             -
                 name: Check for readonly classes
@@ -146,16 +136,7 @@ jobs:
                     sed -i 's/^\(abstract \)\?readonly class/\1class/' -- $(grep '^\(abstract \)\?readonly class' src/ -rl) || true
                     cd ..
                     
-                    if ! diff -qr --no-dereference a/ b/ >/dev/null; then
-                      echo "::error::Readonly classes should be replaced by readonly properties."
-                      echo -e "\n \n git apply - <<'EOF_PATCH'"
-                      diff -pru2 --no-dereference --color=always a/ b/ || true
-                      echo -e "EOF_PATCH\n \n"
-                      echo "Or run this single line to apply the same patch:"
-                      echo -e "\n \n echo $(diff -pru2 --no-dereference a/ b/ | gzip -9 | base64 -w0) | base64 --decode | gunzip | git apply -v\n \n"
-                      echo "Move the readonly keyword to properties then commit the changes and push to your PR branch."
-                      exit 1
-                    fi
+                    ./change-checker.sh 'Readonly classes should be replaced by readonly properties'
 
             -
                 name: Check for merge commits
@@ -204,14 +185,7 @@ jobs:
                       done
                     cd ..
                     
-                    if ! diff -qr --no-dereference a/ b/ >/dev/null; then
-                      echo "::error::@deprecated annotations should mention ${PACKAGE}. Please apply the patch below."
-                      echo -e "\n \n git apply - <<'EOF_PATCH'"
-                      diff -pru2 --no-dereference --color=always a/ b/ || true
-                      echo -e "EOF_PATCH\n \n"
-                      echo "Then commit the changes and push to your PR branch."
-                      exit 1
-                    fi
+                    ./change-checker.sh "@deprecated annotations should mention ${PACKAGE}"
 
 ## Eventually we will use this, but the documentation is currently lacking.
 #            -
@@ -319,14 +293,7 @@ jobs:
                       done
                     cd ..
                     
-                    if ! diff -qr --no-dereference a/ b/ >/dev/null; then
-                      echo "::error::Some exception messages might need a tweak. Please consider the patch below."
-                      echo -e "\n \n git apply - <<'EOF_PATCH'"
-                      diff -pru2 --no-dereference --color=always a/ b/ || true
-                      echo -e "EOF_PATCH\n \n"
-                      echo "Then commit the changes and push to your PR branch."
-                      exit 1
-                    fi
+                    ./change-checker.sh "Some exception messages might need a tweak" "Please consider the patch below."
 
             -
                 name: Check file permissions
