@@ -1,6 +1,8 @@
 Rollerscapes InspectorBot
 =========================
 
+<img src="bot-image.jpg" width="374" height="250" alt="A robot wearing a mechanics's work clothing (with the name tag saying 'Inspector Bot') and a hardhat with the text 'Quality Assured' (AI generated)">
+
 Opinionated CS checks (inspired on [symfony-tools/fabbot]).
 Currently used for all projects at Rollerscapes, [Rollerworks], [HuPKit] and [Rollersearch].
 
